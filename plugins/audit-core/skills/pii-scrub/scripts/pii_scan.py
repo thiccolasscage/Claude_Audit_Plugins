@@ -17,7 +17,7 @@ from pathlib import Path
 
 # Email, phone and SSN patterns are shared with the guard hook (hooks/guard.py) so the two cannot drift apart.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pii_patterns import EMAIL, PHONE, SSN  # noqa: E402
+from pii_patterns import EMAIL, PHONE, SSN, SSN_LABELED  # noqa: E402
 
 TEXT_EXTS = {".txt", ".md", ".csv", ".tsv", ".json", ".log", ".html", ".htm", ".xml", ".yaml", ".yml", ".rtf"}
 SUPPORTED = TEXT_EXTS | {".xlsx", ".docx", ".pptx"}
@@ -25,6 +25,7 @@ SUPPORTED = TEXT_EXTS | {".xlsx", ".docx", ".pptx"}
 # Ordered by priority: earlier patterns win when matches overlap.
 PATTERNS = [
     ("SSN", SSN),
+    ("SSN_LABELED", SSN_LABELED),
     ("EMAIL", EMAIL),
     ("URL", re.compile(r"\bhttps?://\S+|\bwww\.\S+", re.I)),
     ("IP", re.compile(r"(?<!Section )(?<!section )(?<!version )(?<!Version )(?<![vV])\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")),

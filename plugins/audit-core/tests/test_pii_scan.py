@@ -57,6 +57,10 @@ class Find(unittest.TestCase):
     def test_ssn(self):
         self.assertEqual(labels("SSN 123-45-6789"), ["SSN"])
 
+    def test_labeled_bare_ssn(self):
+        self.assertEqual(labels("SSN 123456789"), ["SSN_LABELED"])
+        self.assertNotIn("SSN_LABELED", labels("record 123456789"))
+
     def test_ssn_after_a_letter(self):
         # Shared pattern: lookarounds, not \b, so a letter right before it no longer hides it.
         self.assertEqual(labels("ID123-45-6789"), ["SSN"])

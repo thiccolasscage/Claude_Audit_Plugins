@@ -117,6 +117,16 @@ class GuardDecisions(unittest.TestCase):
     def test_ssn_asks(self):
         self.assertAsks({"tool_name": "WebSearch", "tool_input": {"query": "123-45-6789"}}, "SSN pattern")
 
+    def test_labeled_bare_ssn_asks(self):
+        for q in ("SSN 123456789", "ssn: 123456789", "Social Security Number: 123456789", "social security no. 123456789"):
+            self.assertAsks({"tool_name": "WebSearch", "tool_input": {"query": q}}, "1 SSN pattern")
+        self.assertAsks({"tool_name": "WebSearch", "tool_input": {"ssn": 123456789}}, "SSN pattern")
+
+    def test_unlabeled_nine_digits_do_not_ask(self):
+        for q in ("record id 123456789", "order 123456789 shipped", "ssn 1234567890", "ssn 12345678", "ssnx 123456789"):
+            code, result = run_guard({"tool_name": "WebSearch", "tool_input": {"query": q}})
+            self.assertIsNone(result, q)
+
     def test_ssn_after_a_hyphen_asks(self):
         self.assertAsks({"tool_name": "WebSearch", "tool_input": {"query": "SSN-123-45-6789"}}, "SSN pattern")
 
