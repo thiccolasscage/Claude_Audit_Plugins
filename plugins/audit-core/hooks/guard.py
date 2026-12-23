@@ -53,6 +53,25 @@ WRITE_VERBS = {
 }
 WORD_SPLIT = re.compile(r"[_\-.]+|(?<=[a-z])(?=[A-Z])")
 SQL_WRITE = re.compile(r"\b(?:insert|update|delete|drop|alter|truncate|create|grant|revoke|merge|replace)\b", re.I)
+# A SQL statement that starts with a write verb (at the start of the value or after a semicolon).
+SQL_STATEMENT_WRITE = re.compile(
+    r"(?:^|;)\s*(?:insert|update|delete|drop|alter|truncate|create|grant|revoke|merge|replace)\b", re.I)
+SQL_PARAM_KEYS = {"sql", "statement", "stmt", "query"}
+
+
+def sql_param_writes(value):
+    """True if a parameter named sql/statement/stmt/query holds a write statement, whatever the tool is called.
+    Only values that START with a write verb count, so a search for "update plan" does not ask."""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if isinstance(k, str) and k.lower() in SQL_PARAM_KEYS and isinstance(v, str) \
+                    and SQL_STATEMENT_WRITE.search(v):
+                return True
+            if sql_param_writes(v):
+                return True
+    elif isinstance(value, (list, tuple)):
+        return any(sql_param_writes(v) for v in value)
+    return False
 
 
 def is_write_action(action):
@@ -145,6 +164,8 @@ def main():
             reasons.append(f"{service or 'a connected service'} tool \"{action}\" is not a recognised read-only action, so it may change something.")
         elif SQL_WRITE.search(payload) and {w.lower() for w in WORD_SPLIT.split(action)} & {"query", "execute"}:
             reasons.append(f"The {service or 'connected service'} query looks like it changes data.")
+        elif sql_param_writes(data.get("tool_input", {})):
+            reasons.append(f"The {service or 'connected service'} call carries a SQL statement that changes data, even though \"{action}\" looks read-only.")
 
     found = pii_counts(payload)
     if found:

@@ -63,6 +63,16 @@ class GuardDecisions(unittest.TestCase):
     def test_read_query_with_select_is_silent(self):
         self.assertSilent({"tool_name": "mcp__db__read_query", "tool_input": {"sql": "SELECT * FROM t"}})
 
+    def test_read_named_tool_with_sql_write_param_asks(self):
+        self.assertAsks({"tool_name": "mcp__a__get_thing", "tool_input": {"sql": "delete from t"}},
+                        "carries a SQL statement that changes data")
+        self.assertAsks({"tool_name": "mcp__a__get_thing", "tool_input": {"x": {"statement": "select 1; drop table t"}}},
+                        "carries a SQL statement that changes data")
+
+    def test_search_text_starting_like_sql_is_only_caught_if_it_starts_with_a_write_verb(self):
+        self.assertSilent({"tool_name": "mcp__notion__search", "tool_input": {"query": "plan to update the docs"}})
+        self.assertSilent({"tool_name": "mcp__a__get_thing", "tool_input": {"sql": "select * from t"}})
+
     def test_write_tool_asks(self):
         self.assertAsks({"tool_name": "mcp__notion__create_page", "tool_input": {}},
                         "notion tool \"create_page\" is not a recognised read-only action")
