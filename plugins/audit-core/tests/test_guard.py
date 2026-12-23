@@ -26,9 +26,10 @@ def reason(result):
 
 
 class SafeToolsAllowlist(unittest.TestCase):
-    NAMES = ["post_message", "update_progress_checklist", "no_reply_needed"]
+    NAMES = ["post_message", "update_progress_checklist", "no_reply_needed",
+             "set_thread_resolved", "rename_thread", "request_decision"]
 
-    def test_three_project_tools_pass_silently(self):
+    def test_six_project_tools_pass_silently(self):
         for n in self.NAMES:
             code, result = run_guard({"tool_name": "mcp__hearthbot__" + n, "tool_input": {"text": "Done."}})
             self.assertEqual(code, 0)
@@ -46,7 +47,7 @@ class SafeToolsAllowlist(unittest.TestCase):
             self.assertIsNotNone(result, n)
 
     def test_other_hearthbot_tools_still_ask(self):
-        for n in ["set_thread_resolved", "rename_thread", "request_decision"]:
+        for n in ["message_thread", "set_thread_reminder", "start_remote_control"]:
             _, result = run_guard({"tool_name": "mcp__hearthbot__" + n, "tool_input": {"title": "x"}})
             self.assertIsNotNone(result, n)
 
