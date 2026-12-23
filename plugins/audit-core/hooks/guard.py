@@ -46,6 +46,9 @@ SAFE_TOOLS = {
     "mcp__hearthbot__post_message",
     "mcp__hearthbot__update_progress_checklist",
     "mcp__hearthbot__no_reply_needed",
+    "mcp__hearthbot__set_thread_resolved",
+    "mcp__hearthbot__rename_thread",
+    "mcp__hearthbot__request_decision",
 }
 WRITE_VERBS = {
     "create", "update", "delete", "remove", "write", "send", "insert", "upsert", "share",
