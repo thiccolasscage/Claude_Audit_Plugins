@@ -16,7 +16,7 @@ Python packages: the pii-scrub scanner reads .txt, .md and .csv with Python 3 al
 
 The guard and the scanner share one set of email, phone and SSN patterns in `plugins/audit-core/skills/pii-scrub/scripts/pii_patterns.py`, so they can't drift apart. If the guard can't load that file, it asks before every call.
 
-The guard is strict: it allows a connected-service tool without asking only when the name contains a read verb (`get`, `list`, `search`, `read`, ...) and no write verb anywhere (`get_and_delete` asks). Unknown or write-style tools ask, and so does any call it cannot read. To stop one harmless tool prompting, add its exact action name to `SAFE_ACTIONS` in `plugins/audit-core/hooks/guard.py`. Emails, US phone numbers and SSN patterns in any outbound call also ask (obfuscated forms like "bob at corp dot org" or unformatted nine-digit numbers are not caught).
+The guard is strict: it allows a connected-service tool without asking only when the name contains a read verb (`get`, `list`, `search`, `read`, ...) and no write verb anywhere (`get_and_delete` asks). Unknown or write-style tools ask, and so does any call it cannot read. To stop one harmless tool prompting, add its exact action name to `SAFE_ACTIONS` in `plugins/audit-core/hooks/guard.py`. Emails, US phone numbers and SSN patterns in any outbound call also ask, including connected-service, web, artifact and subagent (`Agent`/`Task`) calls. It does not see `Bash` (so `curl` is not covered) or local file writes, (obfuscated forms like "bob at corp dot org" or unformatted nine-digit numbers are not caught).
 
 ## Install
 

@@ -5,8 +5,8 @@
   2. any covered tool call whose input contains email, phone, SSN, or labeled
      ID / birth-date patterns (MRN, DOB, student ID and similar)
   3. any call it cannot read or understand (fails safe, never silently allows)
-Covers connected-service (mcp__) tools, WebFetch, WebSearch, Artifact and
-ArtifactData. It does not see shell commands or local file writes, and regexes
+Covers connected-service (mcp__) tools, WebFetch, WebSearch, Artifact,
+ArtifactData and subagent (Agent/Task) prompts. It does not see shell commands (Bash, curl) or local file writes, and regexes
 miss names and free text.
 Never prints the identifier itself. Asks (never blocks); stays silent otherwise.
 Reserved fictional values (example.com emails, 555-0100 to 555-0199 phones) are ignored.
@@ -53,6 +53,25 @@ WRITE_VERBS = {
 }
 WORD_SPLIT = re.compile(r"[_\-.]+|(?<=[a-z])(?=[A-Z])")
 SQL_WRITE = re.compile(r"\b(?:insert|update|delete|drop|alter|truncate|create|grant|revoke|merge|replace)\b", re.I)
+# A SQL statement that starts with a write verb (at the start of the value or after a semicolon).
+SQL_STATEMENT_WRITE = re.compile(
+    r"(?:^|;)\s*(?:insert|update|delete|drop|alter|truncate|create|grant|revoke|merge|replace)\b", re.I)
+SQL_PARAM_KEYS = {"sql", "statement", "stmt", "query"}
+
+
+def sql_param_writes(value):
+    """True if a parameter named sql/statement/stmt/query holds a write statement, whatever the tool is called.
+    Only values that START with a write verb count, so a search for "update plan" does not ask."""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if isinstance(k, str) and k.lower() in SQL_PARAM_KEYS and isinstance(v, str) \
+                    and SQL_STATEMENT_WRITE.search(v):
+                return True
+            if sql_param_writes(v):
+                return True
+    elif isinstance(value, (list, tuple)):
+        return any(sql_param_writes(v) for v in value)
+    return False
 
 
 def is_write_action(action):
@@ -145,6 +164,8 @@ def main():
             reasons.append(f"{service or 'a connected service'} tool \"{action}\" is not a recognised read-only action, so it may change something.")
         elif SQL_WRITE.search(payload) and {w.lower() for w in WORD_SPLIT.split(action)} & {"query", "execute"}:
             reasons.append(f"The {service or 'connected service'} query looks like it changes data.")
+        elif sql_param_writes(data.get("tool_input", {})):
+            reasons.append(f"The {service or 'connected service'} call carries a SQL statement that changes data, even though \"{action}\" looks read-only.")
 
     found = pii_counts(payload)
     if found:
