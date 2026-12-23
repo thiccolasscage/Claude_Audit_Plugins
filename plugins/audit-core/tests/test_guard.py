@@ -25,6 +25,32 @@ def reason(result):
     return result["hookSpecificOutput"]["permissionDecisionReason"]
 
 
+class SafeToolsAllowlist(unittest.TestCase):
+    NAMES = ["post_message", "update_progress_checklist", "no_reply_needed"]
+
+    def test_three_project_tools_pass_silently(self):
+        for n in self.NAMES:
+            code, result = run_guard({"tool_name": "mcp__hearthbot__" + n, "tool_input": {"text": "Done."}})
+            self.assertEqual(code, 0)
+            self.assertIsNone(result, n)
+
+    def test_personal_data_still_asks(self):
+        for n in self.NAMES:
+            _, result = run_guard({"tool_name": "mcp__hearthbot__" + n, "tool_input": {"text": "mail jane.doe@corp.org"}})
+            self.assertIsNotNone(result, n)
+            self.assertIn("personal identifiers", reason(result))
+
+    def test_same_action_on_another_service_still_asks(self):
+        for n in self.NAMES:
+            _, result = run_guard({"tool_name": "mcp__slack__" + n, "tool_input": {"text": "hi"}})
+            self.assertIsNotNone(result, n)
+
+    def test_other_hearthbot_tools_still_ask(self):
+        for n in ["set_thread_resolved", "rename_thread", "request_decision"]:
+            _, result = run_guard({"tool_name": "mcp__hearthbot__" + n, "tool_input": {"title": "x"}})
+            self.assertIsNotNone(result, n)
+
+
 class GuardBugRepro(unittest.TestCase):
     def test_read_query_with_sql_write_names_the_query(self):
         # Before the fix, `service` was only set in the write branch, so this crashed and

@@ -39,6 +39,14 @@ READ_VERBS = {
     "recommend", "suggest", "info", "diff", "logs", "advisors", "preview",
 }
 SAFE_ACTIONS = {"get_create_automation_instructions", "get_file_upload_url"}
+# Full tool names (service included) that skip the write-verb ask. Exact match only, so a tool with the
+# same action name on another service still asks. The personal-identifier check still applies to them.
+# These are the Claude Projects thread tools: they only talk to the user inside the project.
+SAFE_TOOLS = {
+    "mcp__hearthbot__post_message",
+    "mcp__hearthbot__update_progress_checklist",
+    "mcp__hearthbot__no_reply_needed",
+}
 WRITE_VERBS = {
     "create", "update", "delete", "remove", "write", "send", "insert", "upsert", "share",
     "upload", "apply", "execute", "exec", "deploy", "trash", "untrash", "move", "publish", "submit",
@@ -160,7 +168,9 @@ def main():
         action = tool.split("__")[-1]
         # Set before both branches: the SQL branch below names the service too.
         service = tool.split("__")[1] if tool.count("__") >= 2 else None
-        if is_write_action(action):
+        if tool in SAFE_TOOLS:
+            pass
+        elif is_write_action(action):
             reasons.append(f"{service or 'a connected service'} tool \"{action}\" is not a recognised read-only action, so it may change something.")
         elif SQL_WRITE.search(payload) and {w.lower() for w in WORD_SPLIT.split(action)} & {"query", "execute"}:
             reasons.append(f"The {service or 'connected service'} query looks like it changes data.")
