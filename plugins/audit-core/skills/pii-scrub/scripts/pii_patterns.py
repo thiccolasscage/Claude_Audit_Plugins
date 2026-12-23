@@ -18,6 +18,12 @@ PHONE = re.compile(r"(?<!\d)(?:\+?1[\s.-]?)?\(?[2-9]\d{2}\)?[\s.-]?([2-9]\d{2})[
 # unless a digit is on its far side ("1-123-45-6789", "123-45-6789-1"): those are longer numbers.
 SSN = re.compile(r"(?<!\d)(?<!\d[-.])\d{3}[-. ]\d{2}[-. ]\d{4}(?!\d)(?![-.]\d)")
 
+# Nine bare digits are only treated as an SSN right after an SSN label ("SSN 123456789", "social security
+# number: 123456789", {"ssn": 123456789}), because unlabeled nine-digit numbers are usually record ids.
+# Up to six non-alphanumeric characters may sit between label and number. An unlabeled bare number,
+# or one far from its label, is not caught.
+SSN_LABELED = re.compile(r"\b(?:ssn|soc(?:ial)?\.? ?sec(?:urity)?(?: (?:number|no\.?|num\.?|#))?)(?![a-z])[^\w]{0,6}(?<!\d)\d{9}(?!\d)(?![-.]\d)", re.I)
+
 # Reserved fictional values that are not personal data.
 FAKE_DOMAINS = {"example.com", "example.org", "example.net"}
 

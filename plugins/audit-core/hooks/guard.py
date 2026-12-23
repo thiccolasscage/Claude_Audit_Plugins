@@ -23,7 +23,7 @@ from urllib.parse import unquote
 # If the shared file can't be loaded, main() asks instead of letting the call through.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "skills" / "pii-scrub" / "scripts"))
 try:
-    from pii_patterns import EMAIL, PHONE, SSN, FAKE_DOMAINS, is_fictional_phone
+    from pii_patterns import EMAIL, PHONE, SSN, SSN_LABELED, FAKE_DOMAINS, is_fictional_phone
     PATTERNS_LOADED = True
 except Exception:
     PATTERNS_LOADED = False
@@ -121,7 +121,7 @@ def pii_counts(text):
     counts = {}
     emails = [m for m in EMAIL.finditer(text) if m.group(1).lower() not in FAKE_DOMAINS]
     phones = [m for m in PHONE.finditer(text) if not is_fictional_phone(m)]
-    ssns = list(SSN.finditer(text))
+    ssns = list(SSN.finditer(text)) + list(SSN_LABELED.finditer(text))
     labeled = list(LABELED.finditer(text))
     if emails: counts["email"] = len(emails)
     if phones: counts["phone"] = len(phones)
