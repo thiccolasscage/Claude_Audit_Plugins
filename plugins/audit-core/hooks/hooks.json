@@ -1,9 +1,9 @@
 {
-  "description": "Ask before connected-service (MCP) tools that aren't clearly read-only, and before connected-service, web, or artifact calls that contain contact numbers, SSNs, or labeled IDs. Does not cover shell or local file writes.",
+  "description": "Ask before connected-service (MCP) tools that aren't clearly read-only, and before connected-service, web, or artifact calls that contain contact numbers, SSNs, or labeled IDs. Also covers subagent (Agent/Task) prompts. Does not cover shell (Bash, including curl) or local file writes.",
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "mcp__.*|WebFetch|WebSearch|Artifact|ArtifactData",
+        "matcher": "mcp__.*|WebFetch|WebSearch|Artifact|ArtifactData|Agent|Task",
         "hooks": [
           {
             "type": "command",

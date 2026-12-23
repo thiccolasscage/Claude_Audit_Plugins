@@ -5,8 +5,8 @@
   2. any covered tool call whose input contains email, phone, SSN, or labeled
      ID / birth-date patterns (MRN, DOB, student ID and similar)
   3. any call it cannot read or understand (fails safe, never silently allows)
-Covers connected-service (mcp__) tools, WebFetch, WebSearch, Artifact and
-ArtifactData. It does not see shell commands or local file writes, and regexes
+Covers connected-service (mcp__) tools, WebFetch, WebSearch, Artifact,
+ArtifactData and subagent (Agent/Task) prompts. It does not see shell commands (Bash, curl) or local file writes, and regexes
 miss names and free text.
 Never prints the identifier itself. Asks (never blocks); stays silent otherwise.
 Reserved fictional values (example.com emails, 555-0100 to 555-0199 phones) are ignored.
