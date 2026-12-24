@@ -52,6 +52,67 @@ class SafeToolsAllowlist(unittest.TestCase):
             self.assertIsNotNone(result, n)
 
 
+# Runs the guard with made-up artifact ids in place of the real hashed ones.
+WITH_TEST_SLUGS = """
+import hashlib, runpy, sys
+g = runpy.run_path(sys.argv[1])
+docs = g["ROUTINE_DOCS"]
+docs.clear()
+h = lambda s: hashlib.sha256(s.encode()).hexdigest()
+docs.update({(h("ledger-test"), "stretches/[A-Za-z0-9_-]+"), (h("deck-test"), "deck/snapshot")})
+g["main"]()
+"""
+DB = "mcp__claude-artifacts__db_write"
+FILES = "mcp__claude-artifacts__db_write_files"
+
+
+class RoutineWrites(unittest.TestCase):
+    def asks(self, tool, tool_input):
+        raw = json.dumps({"tool_name": tool, "tool_input": tool_input}).encode("utf-8")
+        proc = subprocess.run([sys.executable, "-c", WITH_TEST_SLUGS, str(GUARD)], input=raw,
+                              capture_output=True, timeout=10)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        return bool(proc.stdout.strip())
+
+    def op(self, path="stretches/abc-1", op="set", **extra):
+        return {"slug": "ledger-test", "ops": [dict(op=op, path=path, data={"title": "x"}, **extra)]}
+
+    def snapshot(self, **change):
+        entry = {"op": "set", "path": "deck/snapshot", "file_path": "/w/snapshot.json", "ifVersion": 3}
+        return {"slug": "deck-test", "files": [dict(entry, **change)]}
+
+    def test_routine_writes_are_silent(self):
+        for tool in ("memory_write", "memory_append", "memory_str_replace"):
+            self.assertFalse(self.asks("mcp__memory__" + tool, {"path": "/channel_private/a.md"}), tool)
+        self.assertFalse(self.asks(DB, self.op()))
+        self.assertFalse(self.asks(DB, {"slug": "deck-test", "ops": [{"op": "set", "path": "deck/snapshot", "data": {}}]}))
+        self.assertFalse(self.asks(FILES, self.snapshot()))
+
+    def test_other_memory_writes_ask(self):
+        for path in ("/channel_public/a.md", "/account/a.md", "/channel_private/../account/a.md", None):
+            self.assertTrue(self.asks("mcp__memory__memory_write", {"path": path}), path)
+        self.assertTrue(self.asks("mcp__memory__memory_delete", {"path": "/channel_private/a.md"}))
+
+    def test_other_db_writes_ask(self):
+        for op in ("delete", "merge", "update"):
+            self.assertTrue(self.asks(DB, self.op(op=op)), op)
+        for path in ("lessons/a", "stretches", "stretches/a/b/c", "deck/snapshot"):
+            self.assertTrue(self.asks(DB, self.op(path=path)), path)
+        self.assertTrue(self.asks(DB, dict(self.op(), slug="someone-else")))
+        self.assertTrue(self.asks(DB, dict(self.op(), shared_live="public")))
+        self.assertTrue(self.asks(DB, self.op(extra=1)))
+        self.assertTrue(self.asks(DB, {"slug": "ledger-test", "ops": []}))
+        mixed = self.op()
+        mixed["ops"].append({"op": "delete", "path": "stretches/abc-1"})
+        self.assertTrue(self.asks(DB, mixed))
+        self.assertTrue(self.asks(FILES, self.snapshot(path="deck/other")))
+        self.assertTrue(self.asks("mcp__other__db_write", self.op()))
+
+    def test_personal_data_still_asks(self):
+        self.assertTrue(self.asks("mcp__memory__memory_append",
+                                  {"path": "/channel_private/a.md", "content": "jane.doe@corp.org"}))
+
+
 class GuardBugRepro(unittest.TestCase):
     def test_read_query_with_sql_write_names_the_query(self):
         # Before the fix, `service` was only set in the write branch, so this crashed and
