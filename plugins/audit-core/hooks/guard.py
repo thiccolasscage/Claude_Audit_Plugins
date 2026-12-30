@@ -8,10 +8,12 @@
 Covers connected-service (mcp__) tools, WebFetch, WebSearch, Artifact,
 ArtifactData and subagent (Agent/Task) prompts. It does not see shell commands (Bash, curl) or local file writes, and regexes
 miss names and free text.
+A few routine writes (see is_routine_write) skip the write-action ask, but not the identifier check.
 Never prints the identifier itself. Asks (never blocks); stays silent otherwise.
 Reserved fictional values (example.com emails, 555-0100 to 555-0199 phones) are ignored.
 Phone checks cover US-format numbers only.
 """
+import hashlib
 import json
 import re
 import sys
@@ -50,6 +52,48 @@ SAFE_TOOLS = {
     "mcp__hearthbot__rename_thread",
     "mcp__hearthbot__request_decision",
 }
+# Writes that unattended daily routines make, allowed without the write-action ask. Kept narrow on purpose:
+# the named tools only, with these targets only, and no delete. Anything else (an unknown field included) asks.
+# The personal-identifier check still applies, but it only sees the tool input, not the file db_write_files sends.
+MEMORY_TOOLS = {"mcp__memory__memory_write", "mcp__memory__memory_append", "mcp__memory__memory_str_replace"}
+MEMORY_ROOT = "/channel_private/"
+# (artifact slug as SHA-256, document path). Hashed so this public repo does not list the artifact ids.
+ROUTINE_DOCS = {
+    # accuracy ledger: work log entries
+    ("25384186fc1f729e1a0ebded38ca65248ffa217c52e118c7d372ec03c9746fc4", r"stretches/[A-Za-z0-9_-]+"),
+    # session deck: the daily snapshot
+    ("2475438c99e4f7594864f674621782c15bb70e2232173a7140474e022f9a6d31", r"deck/snapshot"),
+}
+# Tool name: (list field, fields allowed in each entry).
+DB_WRITE_TOOLS = {
+    "mcp__claude-artifacts__db_write": ("ops", {"op", "path", "data", "ifVersion"}),
+    "mcp__claude-artifacts__db_write_files": ("files", {"op", "path", "file_path", "uri", "ifVersion"}),
+}
+
+
+def is_routine_write(tool, tool_input):
+    """True only for the writes listed above."""
+    if not isinstance(tool_input, dict):
+        return False
+    if tool in MEMORY_TOOLS:
+        path = tool_input.get("path")
+        return isinstance(path, str) and path.startswith(MEMORY_ROOT) and ".." not in path
+    if tool not in DB_WRITE_TOOLS:
+        return False
+    field, entry_keys = DB_WRITE_TOOLS[tool]
+    slug, entries = tool_input.get("slug"), tool_input.get(field)
+    if not set(tool_input) <= {"slug", field, "idempotencyKey"} or not isinstance(slug, str):
+        return False
+    if not isinstance(entries, list) or not entries:
+        return False
+    digest = hashlib.sha256(slug.encode("utf-8")).hexdigest()
+    patterns = [pattern for hashed, pattern in ROUTINE_DOCS if hashed == digest]
+    return all(
+        isinstance(e, dict) and set(e) <= entry_keys and e.get("op") == "set" and isinstance(e.get("path"), str)
+        and any(re.fullmatch(p, e["path"]) for p in patterns)
+        for e in entries)
+
+
 WRITE_VERBS = {
     "create", "update", "delete", "remove", "write", "send", "insert", "upsert", "share",
     "upload", "apply", "execute", "exec", "deploy", "trash", "untrash", "move", "publish", "submit",
@@ -171,7 +215,7 @@ def main():
         action = tool.split("__")[-1]
         # Set before both branches: the SQL branch below names the service too.
         service = tool.split("__")[1] if tool.count("__") >= 2 else None
-        if tool in SAFE_TOOLS:
+        if tool in SAFE_TOOLS or is_routine_write(tool, data.get("tool_input")):
             pass
         elif is_write_action(action):
             reasons.append(f"{service or 'a connected service'} tool \"{action}\" is not a recognised read-only action, so it may change something.")
